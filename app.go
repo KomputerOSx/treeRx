@@ -30,11 +30,10 @@ type DriveInfo struct {
 // }
 
 type SearchFile struct {
-	name string
-	path string
-	size int
-	pertageDrive int
-
+	Name         string
+	Path         string
+	Size         int
+	PertageDrive int
 }
 
 // NewApp creates a new App application struct
@@ -96,44 +95,38 @@ func (a *App) GetDrives() ([]string, error) {
 
 func (a *App) ReadDrive(dir string) (map[string]SearchFile, error) {
 
-	results, err := searchDir(dir)
+	newMap := make(map[string]SearchFile)
+	results, err := searchDir(dir, newMap)
 	if err != nil {
-		fmt.Errorf("error occurred during reading drive %s: %v", dir, err)
+		return nil, fmt.Errorf("error reading drive %s: %v", dir, err)
 	}
 
 	return results, nil
 
 }
 
-func searchDir(path string, ) (map[string]SearchFile, error) {
-	base := path
-	data := make(map[string]SearchFile)
-
-	files, err := os.ReadDir(base)
+func searchDir(path string, m map[string]SearchFile) (map[string]SearchFile, error) {
+	files, err := os.ReadDir(path)
 	if err != nil {
-		fmt.Errorf("error reading %s: %v", err)
+		return nil, fmt.Errorf("error reading %s: %v", path, err)
 	}
 
 	for _, i := range files {
-    filePath := base + "\\" + i.Name()
+		filePath := path + "\\" + i.Name()
 
-    if i.IsDir() {
-        results, err := searchDir(filePath)
-        if err != nil {
-            fmt.Errorf("error trying to read %s: %v", base, err)
-        }
-        for k, j := range results {
-            data[k] = j  // k is already the unique path from recursive call
-        }
-    }
+		if i.IsDir() {
+			if _, err := searchDir(filePath, m); err != nil {
+				return nil, fmt.Errorf("error reading %s: %v", filePath, err)
+			}
+		}
 
-    fileInfo, err := i.Info()
-    if err != nil {
-        fmt.Errorf("error trying to get info of %s: %v", base, err)
-    }
+		fileInfo, err := i.Info()
+		if err != nil {
+			return nil, fmt.Errorf("error getting info of %s: %v", filePath, err)
+		}
 
-    data[filePath] = SearchFile{name: i.Name(), path: filePath, size: int(fileInfo.Size())}
+		m[filePath] = SearchFile{Name: i.Name(), Path: filePath, Size: int(fileInfo.Size())}
 	}
 
-	return data, nil
+	return m, nil
 }
